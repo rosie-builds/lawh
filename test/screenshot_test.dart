@@ -26,12 +26,21 @@ Future<void> _loadFonts() async {
       'assets/fonts/Amiri-Bold.ttf',
     ],
     'MaterialIcons': <String>[
-      '/home/sandbox/sdk/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
+      '${Platform.environment['FLUTTER_ROOT'] ?? '/home/sandbox/sdk/flutter'}'
+          '/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
     ],
   }.entries) {
     final loader = FontLoader(entry.key);
     for (final path in entry.value) {
-      final bytes = await File(path).readAsBytes();
+      // A font this machine does not ship (the icon font lives inside the SDK
+      // cache) is skipped instead of failing the whole screenshot test.
+      final file = File(path);
+      if (!file.existsSync()) {
+        // ignore: avoid_print
+        print('font not found, skipping: $path');
+        continue;
+      }
+      final bytes = await file.readAsBytes();
       loader.addFont(Future<ByteData>.value(ByteData.view(bytes.buffer)));
     }
     await loader.load();

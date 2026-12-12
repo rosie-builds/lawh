@@ -1,0 +1,75 @@
+name: Build APK
+
+# Builds the release APK on every push to main, and attaches it to the GitHub
+# release when the pushed ref is a tag like v1.0.0.
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Flutter (stable, with pub cache)
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Flutter version
+        run: flutter --version
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Analyze (non-blocking)
+        continue-on-error: true
+        run: flutter analyze
+
+      - name: Test
+        run: flutter test
+
+      - name: Build release APK
+        run: flutter build apk --release
+
+      - name: Collect APK
+        run: |
+          set -e
+          mkdir -p out
+          ref="${GITHUB_REF_NAME//\//-}"
+          cp build/app/outputs/flutter-apk/app-release.apk "out/lawh-${ref}.apk"
+          ls -l out
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: lawh-apk
+          path: out/*.apk
+          if-no-files-found: error
+
+      - name: Attach APK to release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: out/*.apk
+          body: |
+            لوح / Lawh — Arabic handwriting notebook for Android (Flutter).
+            
+            - Release APK built by GitHub Actions on ubuntu-latest (Flutter stable).
+            - Universal build; includes arm64-v8a.
+            - Signed with the debug key: sideload only, not Play-ready.
+            - Has not been run on a physical device yet.
